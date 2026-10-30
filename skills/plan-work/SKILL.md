@@ -1,9 +1,9 @@
 ---
-name: plan
+name: plan-work
 description: Turn an idea into a plan. Updates the project's runbook and creates Jira tasks (with acceptance criteria) under the project's epic, then writes the ticket keys back into the runbook. Use when the user is ideating a feature or asks to plan, scope or break down work.
 ---
 
-# /plan
+# /plan-work
 
 Run from inside a project repo. Read the "Agent contract" section of this repo's `AGENTS.md` (or `CLAUDE.md`) to find the Jira epic, label and runbook path. If there is no contract section, stop and say so. Get the Jira `cloudId` from `getAccessibleAtlassianResources`; do not hardcode it.
 

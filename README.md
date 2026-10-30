@@ -5,7 +5,7 @@ Shared agent tooling for my projects. Private.
 | Path | What |
 |---|---|
 | `registry.yaml` | Which repo belongs to which Jira epic, label, base branch and runbook |
-| `skills/plan/` | `/plan`: idea → runbook update + Jira tasks with acceptance criteria |
+| `skills/plan-work/` | `/plan-work`: idea → runbook update + Jira tasks with acceptance criteria |
 | `skills/ship/` | `/ship`: verify against the ticket, run checks, draft PR, move ticket to In Review |
 | `reconciler/PROMPT.md` | Nightly cloud task: compare Jira, GitHub and runbooks; report drift |
 

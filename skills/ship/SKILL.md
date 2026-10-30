@@ -5,7 +5,7 @@ description: Close out a unit of work. Verifies the change against the ticket's 
 
 # /ship
 
-Run from the branch that holds the work. The ticket key comes from the branch name (`feat/SCRUM-123-slug`); if there is none, ask for it or run `/plan` first.
+Run from the branch that holds the work. The ticket key comes from the branch name (`feat/SCRUM-123-slug`); if there is none, ask for it or run `/plan-work` first.
 
 ## Steps
 
