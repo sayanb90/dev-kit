@@ -16,6 +16,21 @@ Shared agent tooling for my projects. Private.
 - Agents never merge, approve, delete tickets or push to a base branch.
 - Start in report mode; grant write access only after reviewing the reports.
 
+## How the skills reach each environment
+
+Checked against the Claude Code docs (2026-10-30):
+
+| Mechanism | Mac / terminal | Cloud sessions and scheduled tasks |
+|---|---|---|
+| Repo `.claude/skills/` | yes | **yes** (part of the clone) |
+| Plugin from a marketplace declared in a repo's `.claude/settings.json` | yes | **no**: cloud sessions do not install `enabledPlugins` or `extraKnownMarketplaces` |
+| `~/.claude/skills/` (personal) | yes | no |
+| Skills enabled on the claude.ai account | yes | yes (not yet tried) |
+
+So a plugin alone cannot serve cloud sessions. The skills therefore live here as the source of truth and are copied into each repo's `.claude/skills/` by `scripts/sync-skills.sh`. The skills read per-project facts (epic, label, runbook) from the repo's own "Agent contract" section, so each copy is self-contained.
+
+A scheduled task runs on each repo's default branch, so changes here and in the repos only take effect once merged.
+
 ## Status
 
-Draft. Not yet verified: how the skills are made available in cloud sessions (plugin vs copied into each repo's `.claude/skills/`), and which connectors the scheduled reconciler is granted.
+Draft. Not yet done: `scripts/sync-skills.sh` and the copies in each repo; the scheduled reconciler (needs a decision on its connectors).
