@@ -12,34 +12,35 @@ projects:
     epic: SCRUM-5
     label: jarvis
     base: master
-    runbook: docs/RUNBOOK.md
+    runbook: notion:40a23f85-9840-81c4-bf1e-ff52ac4bfcd5
     done_means: proven on the VPS (runbook gates); a merged PR with the ticket In Review is expected
   - repo: sayanb90/ParkShield   # product name: SecureShield (rename pending, SCRUM-31)
     epic: SCRUM-7
     label: secureshield
     base: main
-    runbook: setup/runbook.md
+    runbook: notion:40a23f85-9840-811e-94dc-d402f4499aa6
   - repo: sayanb90/Virasat
     epic: SCRUM-9
     label: virasat
     base: main
-    runbook: null               # docs/release-and-entitlement.md is the plan document
+    runbook: notion:40a23f85-9840-81ed-af57-e65462c939f2
   - repo: sayanb90/ArrivalIQ
     epic: SCRUM-10
     label: arrivaliq
     base: main
-    runbook: docs/RUNBOOK.md
+    runbook: notion:40a23f85-9840-8108-890e-ec9384f0fbf0
   - repo: sayanb90/tensortlabs
     epic: SCRUM-64
     label: core-tensort
     base: main
-    runbook: null
+    runbook: notion:40a23f85-9840-814d-a30d-f244729b1812
   - repo: sayanb90/ULTRON
     epic: SCRUM-92
     label: ultron
     base: main
-    runbook: null
+    runbook: notion:40a23f85-9840-81ff-8549-cc7c5a53edf4
 
+# Documentation lives in Notion; `runbook: notion:<page id>` above is each project's Runbook page.
 # Notion pages (workspace "Sayan Bhattacharjee's Notion"). "status" is the project's
 # "Status and updates (automatic)" page; "engineering" is its "Plan, research and
 # engineering" page. The sprint digest routine and /sync-docs write only the automatic

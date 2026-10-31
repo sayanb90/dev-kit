@@ -4,6 +4,7 @@ Shared agent tooling for my projects. Private.
 
 | Path | What |
 |---|---|
+| `shared/notion-standards.md` | How every skill writes to Notion: Mermaid diagrams, LaTeX, code, verification |
 | `registry.yaml` | Which repo belongs to which Jira epic, label, base branch and runbook |
 | `skills/plan-work/` | `/plan-work`: idea → runbook update + Jira tasks with acceptance criteria |
 | `skills/ship/` | `/ship`: verify against the ticket, run checks, draft PR, move ticket to In Review |
