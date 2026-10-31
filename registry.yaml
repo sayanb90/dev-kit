@@ -33,12 +33,12 @@ projects:
     epic: SCRUM-64
     label: core-tensort
     base: main
-    runbook: null
+    runbook: notion:40a23f85-9840-814d-a30d-f244729b1812
   - repo: sayanb90/ULTRON
     epic: SCRUM-92
     label: ultron
     base: main
-    runbook: null
+    runbook: notion:40a23f85-9840-81ff-8549-cc7c5a53edf4
 
 # Documentation lives in Notion; `runbook: notion:<page id>` above is each project's Runbook page.
 # Notion pages (workspace "Sayan Bhattacharjee's Notion"). "status" is the project's
