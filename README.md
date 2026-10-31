@@ -9,6 +9,7 @@ Shared agent tooling for my projects. Private.
 | `skills/ship/` | `/ship`: verify against the ticket, run checks, draft PR, move ticket to In Review |
 | `reconciler/PROMPT.md` | Nightly cloud task: compare Jira, GitHub and runbooks; report drift |
 | `.claude/skills/reconcile/` | `/reconcile`: run the reconciler by hand in any session that has dev-kit, the project repos and Jira |
+| `routines/sprint-digest.md` | Prompt and settings for the scheduled sprint digest: Jira to a polished update in Notion. Pasted into a scheduled task, since a task cannot read this repo |
 
 ## Principles
 
