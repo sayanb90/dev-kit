@@ -39,3 +39,18 @@ projects:
     label: ultron
     base: main
     runbook: null
+
+# Notion pages (workspace "Sayan Bhattacharjee's Notion"). "status" is the project's
+# "Status and updates (automatic)" page; "engineering" is its "Plan, research and
+# engineering" page. The sprint digest routine and /sync-docs write only the automatic
+# blocks on these pages.
+notion:
+  home: 40a23f85-9840-81d9-8140-cf4e97a0eecc
+  weekly_updates: 40a23f85-9840-81dc-a984-d155fdef3626
+  projects:
+    sayanb90/JARVIS:       {status: 40a23f85-9840-81c3-99aa-db05f19d1103, engineering: 40a23f85-9840-812f-a1f1-c6c02e3d274b}
+    sayanb90/ParkShield:   {status: 40a23f85-9840-8102-afb5-c72886f93400, engineering: 40a23f85-9840-81e9-90af-d8e677528f12}
+    sayanb90/Virasat:      {status: 40a23f85-9840-812d-a878-c87270981010, engineering: 40a23f85-9840-817b-b031-d8e64cf527bf}
+    sayanb90/ArrivalIQ:    {status: 40a23f85-9840-8114-89c5-f3dab4c90555, engineering: 40a23f85-9840-8132-8f2a-f83b0b0f7e1d}
+    sayanb90/ULTRON:       {status: 40a23f85-9840-81cb-8656-ef72118dd90c, engineering: 40a23f85-9840-8168-995a-d7a55e0a3a22}
+    sayanb90/tensortlabs:  {status: 40a23f85-9840-814a-8774-efd49f871810, engineering: 40a23f85-9840-8133-ae81-e1786e649781}
