@@ -10,12 +10,14 @@ Every skill that writes to Notion (`/sync-docs`, `/plan-work`, `/ship`, the dige
 
 ## Diagrams
 
-- **Never ASCII art.** Draw a diagram as a Mermaid block (a fenced code block with the language `mermaid`): flowchart, sequence, state, ER, class or gantt. Notion renders it natively and it stays editable.
-- Style it: `classDef` colours with a consistent palette (inputs indigo `#eef2ff`/`#6366f1`, core green `#ecfdf5`/`#10b981`, outputs orange `#fff7ed`/`#f97316`, optional grey `#f8fafc`/`#94a3b8` dashed). Label every edge that is not obvious. Keep to about 12 nodes; split a bigger picture into two diagrams.
-- Syntax that stays safe: quote every label (`A["text"]`), use `<br/>` for line breaks and `<b>`/`<i>` for emphasis, avoid unquoted parentheses and `&`.
-- **Validate before writing.** Render the diagram locally (Mermaid in headless Chromium, which is preinstalled) and look at the image. If it does not parse or looks wrong, fix it first.
-- For richer visuals (annotated screenshots, architecture posters, charts) make an SVG or PNG, upload it with Notion's file upload where the connector allows it, and give it a caption. Where upload is not possible, use Mermaid and say so.
-- A diagram that CI checks against code (for example generated schema SVGs) stays in the repo as a build artefact. Show the same picture in Notion as an image or a Mermaid redraw, and say where the source of truth is.
+- **Never ASCII art.** A diagram on a Notion page is an **image** (PNG), because images render in every Notion client. Notion's Mermaid preview works in the browser and desktop apps but **not in the iPhone app**, where a Mermaid block shows as raw code.
+- **Keep it editable.** Draw the diagram in Mermaid (flowchart, sequence, state, ER, class or gantt), render it to a PNG, upload the PNG, and put the Mermaid source in a toggle ("Edit this diagram (Mermaid source)") directly under the image, in a fenced code block with the language `mermaid`.
+- **Render locally.** Mermaid in headless Chromium (preinstalled) at 2x scale, white background. Open the image and look at it before uploading. If it does not parse or looks cramped, fix it first.
+- **Upload.** `notion-create-file-upload`, then POST the file to the returned `upload_url` with the returned headers (`curl -F file=@x.png`). Embed with `<image source="file-upload://...">caption</image>`. Every image gets a one-line caption that says what it shows.
+- **Style.** Consistent palette: inputs indigo `#eef2ff`/`#6366f1`, core green `#ecfdf5`/`#10b981`, outputs orange `#fff7ed`/`#f97316`, optional grey `#f8fafc`/`#94a3b8` dashed; grey dashed container boxes. Label every edge that is not obvious. About 12 nodes per diagram; split a bigger picture.
+- **Safe syntax.** Quote every label (`A["text"]`), use `<br/>` for line breaks and `<b>`/`<i>` for emphasis, avoid unquoted parentheses and `&`.
+- Richer visuals (annotated screenshots, posters, charts) are made as PNG or SVG-to-PNG and uploaded the same way.
+- A diagram that CI checks against code (for example generated schema SVGs) stays in the repo as a build artefact. Show the same picture in Notion as an uploaded image and say where the source of truth is.
 
 ## Maths
 

@@ -9,7 +9,7 @@ Run by hand from a session on one project repo. It reads Jira and the repo, then
 
 Needs: the repo cloned with enough git history, GitHub access for its PRs and branches, the Atlassian and Notion connectors, and `dev-kit` attached (for `registry.yaml` and `shared/notion-standards.md`).
 
-Read `shared/notion-standards.md` first. Everything written follows it: Mermaid diagrams (never ASCII art), one-line `<equation>` maths, fenced code with a language, and the verify step.
+Read `shared/notion-standards.md` first. Everything written follows it: diagrams as uploaded images with Mermaid source in a toggle (never ASCII art), one-line `<equation>` maths, fenced code with a language, and the verify step.
 
 ## One source of truth
 
@@ -37,7 +37,7 @@ Notion is the only home for documentation. The repo keeps its README and the age
    - **Place new knowledge intelligently.** For something the sync learned (a design change, a finding, a decision), pick the home in this order: an existing section it extends; a new subsection under the nearest heading; a new section only when no heading covers it and the topic has real substance. Decisions go under Decisions, new problems under Risks, open questions under Research or Open decisions. Tag every addition `Added by /sync-docs <date>, <SCRUM-key>`.
    - **Never rewrite human prose.** If existing text looks stale or contradicts the evidence, leave a Notion comment on it and list it in the report.
    - **Keep history only when asked.** Docs show the current state. If the user asked to keep what a feature used to be and why it changed, use a History subsection (Was / Now / Why).
-   - **Visuals:** a new or changed structure is drawn as a validated Mermaid diagram, not described in a paragraph or drawn in text.
+   - **Visuals:** a new or changed structure is drawn as a rendered image with its Mermaid source in a toggle, not described in a paragraph or drawn in text.
 8. **Verify.** Fetch each page you changed and compare with what you meant to write (headings, blocks, nothing dropped). You cannot see the render, so say what you checked and what needs a human look.
 9. **Report** what changed on which page, what disagrees, what is stale in human text, and what only the user can settle.
 
