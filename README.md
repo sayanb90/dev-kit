@@ -1,1 +1,36 @@
 # dev-kit
+
+Shared agent tooling for my projects. Private.
+
+| Path | What |
+|---|---|
+| `registry.yaml` | Which repo belongs to which Jira epic, label, base branch and runbook |
+| `skills/plan-work/` | `/plan-work`: idea → runbook update + Jira tasks with acceptance criteria |
+| `skills/ship/` | `/ship`: verify against the ticket, run checks, draft PR, move ticket to In Review |
+| `reconciler/PROMPT.md` | Nightly cloud task: compare Jira, GitHub and runbooks; report drift |
+
+## Principles
+
+- Jira holds work state; each repo's runbook holds durable knowledge; this repo holds the tooling.
+- Agents change runbooks only between `<!-- agent:status:start -->` and `<!-- agent:status:end -->`, and only through a PR.
+- Agents never merge, approve, delete tickets or push to a base branch.
+- Start in report mode; grant write access only after reviewing the reports.
+
+## How the skills reach each environment
+
+Checked against the Claude Code docs (2026-10-30):
+
+| Mechanism | Mac / terminal | Cloud sessions and scheduled tasks |
+|---|---|---|
+| Repo `.claude/skills/` | yes | **yes** (part of the clone) |
+| Plugin from a marketplace declared in a repo's `.claude/settings.json` | yes | **no**: cloud sessions do not install `enabledPlugins` or `extraKnownMarketplaces` |
+| `~/.claude/skills/` (personal) | yes | no |
+| Skills enabled on the claude.ai account | yes | yes (not yet tried) |
+
+So a plugin alone cannot serve cloud sessions. The skills therefore live here as the source of truth and are copied into each repo's `.claude/skills/` by `scripts/sync-skills.sh`. The skills read per-project facts (epic, label, runbook) from the repo's own "Agent contract" section, so each copy is self-contained.
+
+A scheduled task runs on each repo's default branch, so changes here and in the repos only take effect once merged.
+
+## Status
+
+Draft. Not yet done: `scripts/sync-skills.sh` and the copies in each repo; the scheduled reconciler (needs a decision on its connectors).
