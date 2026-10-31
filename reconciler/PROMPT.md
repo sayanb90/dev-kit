@@ -6,7 +6,11 @@ You start with no memory. All state is in Jira, GitHub and the repos. Use `regis
 
 ## For each project in the registry
 
-1. **GitHub, last 7 days:** open PRs, merged PRs, and branches with recent commits on the working branches. Extract `SCRUM-<n>` keys from branch names, PR titles and commit messages.
+1. **GitHub, last 7 days, every branch.** Do not rely on the checked-out default branch: it only shows merged work and misses everything in flight. For each project repo, use the GitHub tools (not the working copy) to list:
+   - all open PRs, and PRs merged or closed in the last 7 days (any base branch)
+   - every branch other than the default branch with commits in the last 7 days (list branches, then commits per branch since the cutoff)
+   - commits on the default branch in the last 7 days
+   Extract `SCRUM-<n>` keys from branch names, PR titles and commit messages. A branch or PR with no key is a finding. If a repo is not attached or its branches cannot be listed, say so in the report rather than skipping it silently.
 2. **Jira:** fetch those tickets and the project's non-Done tickets (`project = SCRUM AND labels = <label> AND statusCategory != Done`).
 3. **Compare** and record each of these as a finding:
    - merged PR whose ticket is not Done
