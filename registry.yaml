@@ -27,7 +27,7 @@ projects:
     epic: SCRUM-10
     label: arrivaliq
     base: main
-    runbook: null
+    runbook: docs/RUNBOOK.md
   - repo: sayanb90/tensortlabs
     epic: SCRUM-64
     label: core-tensort
