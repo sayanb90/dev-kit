@@ -22,7 +22,7 @@ Every skill that writes to Notion (`/sync-docs`, `/plan-work`, `/ship`, the dige
 ## Maths
 
 - Use LaTeX. Inline: `$x$`. Display: one equation on **one line** inside `<equation>...</equation>`.
-- Do not put line breaks inside a display equation. Multi-line `$$` blocks and `aligned` environments may not render. Write a derivation as one `<equation>` per line instead.
+- Do not put line breaks inside a display equation. Multi-line `$$` blocks, `aligned` environments and `\\` line breaks do not render in the Notion iPhone app (confirmed: they show as raw source). Write a derivation as one `<equation>` per line instead, and prefer `\left(`/`\right)` to `\Big`.
 - Escape literal dollar signs in prose as `\$` (a pair of bare `$` on a line becomes maths).
 - Validate every expression with KaTeX (`katex.renderToString` with `throwOnError`) before writing. Say which ones you could not check.
 
