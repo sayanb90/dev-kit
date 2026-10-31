@@ -8,6 +8,7 @@ Shared agent tooling for my projects. Private.
 | `skills/plan-work/` | `/plan-work`: idea → runbook update + Jira tasks with acceptance criteria |
 | `skills/ship/` | `/ship`: verify against the ticket, run checks, draft PR, move ticket to In Review |
 | `reconciler/PROMPT.md` | Nightly cloud task: compare Jira, GitHub and runbooks; report drift |
+| `.claude/skills/reconcile/` | `/reconcile`: run the reconciler by hand in any session that has dev-kit, the project repos and Jira |
 
 ## Principles
 
