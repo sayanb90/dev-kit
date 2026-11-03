@@ -4,6 +4,8 @@ jira:
   site: https://tensort.atlassian.net
   cloudId: 2a0c62f2-bae2-43e5-af6a-526eb9e98dbf
   project: SCRUM
+  # Every ticket an agent creates or modifies is assigned to this user.
+  assignee: {name: Sayan Bhattacharjee, accountId: "70121:a458d29f-f4a6-498a-be4b-7335b9e51cae"}
   statuses: [To Do, In Progress, In Review, Done]
   transitions: {"To Do": 11, "In Progress": 21, "In Review": 31, "Done": 41}
 
