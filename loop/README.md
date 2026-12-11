@@ -4,7 +4,7 @@ Find, author, review, merge, deploy, verify: agents do the work, the owner is pu
 The design, with diagrams and the audit matrix, is the Notion page "Agent loop pipeline (dev-kit): design for review" (approved by the
 owner on 11 Dec 2026). Tickets: SCRUM-286 (this core), SCRUM-287 (workflows and prompts), SCRUM-288 (JARVIS adopts it), SCRUM-289
 (JARVIS deploy watcher), SCRUM-290 (release folders), SCRUM-291 (owner setup), SCRUM-292 (dispatcher and digest), SCRUM-301
-(auto-merge).
+(auto-merge), SCRUM-302 (planner), SCRUM-303 (goal epics in `/plan-work`).
 
 ## Base and subclass
 
@@ -14,8 +14,8 @@ dev-kit ships the base; each repo extends it.
 |---|---|---|
 | Config | `loop/base.toml` | `.devkit/loop.toml` with `extends = "dev-kit:loop/base.toml@v1"` and only the keys that differ |
 | Code | `loop/devkit_loop/` (standard library only) | a vendored copy in `.devkit/loop/`, checked by `python -m devkit_loop.vendorcheck` |
-| CI | `.github/workflows/loop-pathguard.yml`, `loop-integrity.yml`, `loop-review.yml`, `loop-automerge.yml` (`workflow_call`) | one caller workflow that `uses:` them at a pinned ref |
-| Prompts | `loop/prompts/author.md`, `reviewer.md` | `review.checklist` in `.devkit/loop.toml` |
+| CI | `.github/workflows/loop-pathguard.yml`, `loop-integrity.yml`, `loop-review.yml`, `loop-automerge.yml`, `loop-dispatch.yml`, `loop-author.yml`, `loop-plan.yml` (`workflow_call`) | caller workflows that `uses:` them at a pinned ref |
+| Prompts | `loop/prompts/author.md`, `reviewer.md`, `planner.md` | `review.checklist` in `.devkit/loop.toml` |
 | Deploy | `devkit_loop.watcher.DeployWatcher`: the order of decisions, state, kill switch, rollback count | a subclass with the hooks: head, ci, in_blackout, busy, release, check, rollback, verify, notify |
 
 Merge rules: tables merge key by key; lists and values replace (a repo always states its full zone lists). `zones.default` is always
@@ -76,6 +76,36 @@ against `authors_per_day`.
 The dispatcher knows what ran from the run names: the caller workflow sets `run-name: loop author <KEY> <mode>`. A ticket counts
 as taken once any run is named after it or one of the author's PRs carries its key. Restarting is the only retry: a run that fails
 is not started again until it has been quiet for `restart_after_hours`.
+
+## Planner (SCRUM-302)
+
+A goal epic (dev-kit `shared/goal-epics.md`: labels `<project label>` and `loop:goal`, a statement and a done check) is planned,
+sequenced and re-planned by `loop-plan.yml` + `devkit_loop/planner.py`. `/plan-work` can write the first plan by hand in the same
+format (SCRUM-303); then the owner hands it to the loop by adding `loop:approved`.
+
+| Step | What happens |
+|---|---|
+| Plan | No plan comment yet: the model proposes one (read-only tools; the plan is the JSON block of its answer). Python validates it (`goals.validate`: every ticket has acceptance criteria, a zone, an owner, known blockers, no cycle, at most `plan.max_tickets`) and posts it as revision 1, `proposed`. Nothing is created |
+| Approve | The owner adds `plan.approved_label` after that revision. Only a label added by `plan.approvers` counts (Jira's changelog says who); plans and state count only from `plan.writers` |
+| Create | Every ticket of the approved plan: parent the goal epic, labels `<label>`, `loop:for-author` or `loop:for-vision`, `loop:zone-red` where red, assignee `plan.assignee`, and a Blocks link per dependency |
+| Offer | A ticket whose blockers are out of the way (Done in Jira, or merged and deployed: `deps.py`) and whose `files` overlap no ticket in flight gets `dispatch.ready_label` (author) or `plan.vision_ready_label` plus a comment (Vision) |
+| Check | After a ticket lands, once per new live commit: `runs_on = "ci"` runs the approved command in a job with no secrets and a read-only token; `vps` asks Vision in a comment and reads its `devkit-loop:check` reply (only `plan.checkers`) |
+| Finish | The check passes: evidence on the epic, `plan.goal_met_label`; the owner closes it. No agent moves anything to Done |
+| Re-plan | A ticket labelled `needs-owner` (on Jira or its PR); every ticket landed but the check fails; with `plan.replan_on_merge`, every landing. The model proposes the next revision; it keeps every id (cancel, never drop). Up to `plan.max_new_without_approval` new tickets, no cancelled work in flight and the same statement and done check: `applied` at once. Anything bigger: `proposed`, the planner removes `loop:approved`, the owner approves again |
+| Limits | `plan.max_tickets`, `plan.tokens` (the planner's and the goal PRs' author and reviewer tokens), `plan.max_days` (from the first approval), two invalid proposals in a row: the epic gets `loop:paused` and a comment. The owner removes the label to resume |
+
+The dispatcher enforces the order too: it holds a ready ticket while a Jira blocker is not out of the way, when it is labelled
+`loop:for-vision`, or when its planned files overlap an author run or open PR in flight.
+
+**Deployed** means GitHub Deployments: the repo's `DeployWatcher` subclass implements `report(sha, description)` with
+`deps.report_deployment` (a token with Deployments: write), and reports the commit it rolled back to after a rollback. Until a
+repo reports deploys, blockers stay "merged, not deployed" (or set `plan.require_deployed = false`).
+
+Dry run: `workflow_dispatch` with `dry-run` prints the plan (and what would be created, labelled or commented) in the run summary
+and writes nothing to Jira. The model still runs, so a dry run costs tokens.
+
+Jira Blocks links are written with the blocker as `inwardIssue` (it reads back on the blocked ticket as "is blocked by"). That
+matched Jira Cloud through the Atlassian connector on 11 Dec 2026; the first real goal run checks it again.
 
 ## Adopting it in a repo
 
