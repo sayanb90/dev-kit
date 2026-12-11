@@ -58,10 +58,15 @@ jobs:
       - name: Reviewer identity
         id: app
         if: env.HAS_APP == 'true'
-        uses: actions/create-github-app-token@v1
+        uses: actions/create-github-app-token@v2
         with:
           app-id: ${{ secrets.LOOP_REVIEWER_APP_ID }}
           private-key: ${{ secrets.LOOP_REVIEWER_PRIVATE_KEY }}
+          # The reviewer reads code and writes reviews and its ledger comment, nothing more, even when the App may also merge
+          # (loop-automerge.yml asks for contents: write in its own token).
+          permission-contents: read
+          permission-pull-requests: write
+          permission-issues: write
 
       - uses: actions/checkout@v4
         with:
@@ -93,12 +98,21 @@ jobs:
           python -I -c 'import sys; sys.path.insert(0, "."); from devkit_loop.reviewgate import main; raise SystemExit(main())' \
             gate --config "$BASE/.devkit/loop.toml" --repo "$REPO" --pr "$PR" --head-sha "$HEAD_SHA" --enabled "${LOOP_ENABLED:-true}"
 
-      - name: Build the prompt
+      - name: Build the prompt (changed paths with their zones, from the base commit's loop)
         id: prompt
         if: steps.gate.outputs.go == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
+          git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/changed.txt"
           cd "$BASE/.devkit/loop"
-          python -I - "$BASE/.devkit/loop.toml" "$REPO" "$PR" "$HEAD_SHA" > "$RUNNER_TEMP/prompt.md" <<'EOF'
+          if [ -f devkit_loop/prompt.py ]; then
+            python -I -c 'import sys; sys.path.insert(0, "."); from devkit_loop.prompt import main; raise SystemExit(main())' \
+              --config "$BASE/.devkit/loop.toml" --repo "$REPO" --pr "$PR" --head-sha "$HEAD_SHA" \
+              --changed "$RUNNER_TEMP/changed.txt" > "$RUNNER_TEMP/prompt.md"
+          else
+            # The base still vendors a loop from before SCRUM-301 (no prompt module): the earlier prompt, built here.
+            python -I - "$BASE/.devkit/loop.toml" "$REPO" "$PR" "$HEAD_SHA" > "$RUNNER_TEMP/prompt.md" <<'EOF'
           import sys
           sys.path.insert(0, ".")
           from pathlib import Path
@@ -116,6 +130,7 @@ jobs:
           for item in review["checklist"] or ["(none)"]:
               print(f"- {item}")
           EOF
+          fi
           {
             echo "text<<LOOP_PROMPT_EOF"
             cat "$RUNNER_TEMP/prompt.md"

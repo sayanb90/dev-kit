@@ -3,7 +3,8 @@
 Find, author, review, merge, deploy, verify: agents do the work, the owner is pulled in only where a mistake cannot be undone.
 The design, with diagrams and the audit matrix, is the Notion page "Agent loop pipeline (dev-kit): design for review" (approved by the
 owner on 11 Dec 2026). Tickets: SCRUM-286 (this core), SCRUM-287 (workflows and prompts), SCRUM-288 (JARVIS adopts it), SCRUM-289
-(JARVIS deploy watcher), SCRUM-290 (release folders), SCRUM-291 (owner setup), SCRUM-292 (dispatcher and digest).
+(JARVIS deploy watcher), SCRUM-290 (release folders), SCRUM-291 (owner setup), SCRUM-292 (dispatcher and digest), SCRUM-301
+(auto-merge).
 
 ## Base and subclass
 
@@ -13,7 +14,7 @@ dev-kit ships the base; each repo extends it.
 |---|---|---|
 | Config | `loop/base.toml` | `.devkit/loop.toml` with `extends = "dev-kit:loop/base.toml@v1"` and only the keys that differ |
 | Code | `loop/devkit_loop/` (standard library only) | a vendored copy in `.devkit/loop/`, checked by `python -m devkit_loop.vendorcheck` |
-| CI | `.github/workflows/loop-pathguard.yml`, `loop-integrity.yml`, `loop-review.yml` (`workflow_call`) | one caller workflow that `uses:` them at a pinned ref |
+| CI | `.github/workflows/loop-pathguard.yml`, `loop-integrity.yml`, `loop-review.yml`, `loop-automerge.yml` (`workflow_call`) | one caller workflow that `uses:` them at a pinned ref |
 | Prompts | `loop/prompts/author.md`, `reviewer.md` | `review.checklist` in `.devkit/loop.toml` |
 | Deploy | `devkit_loop.watcher.DeployWatcher`: the order of decisions, state, kill switch, rollback count | a subclass with the hooks: head, ci, in_blackout, busy, release, check, rollback, verify, notify |
 
@@ -28,8 +29,32 @@ characters); a tie between red and green is red.
 | `loop path guard` | a red or unlisted path changed, and no owner approved the current head | the PR's base commit |
 | `loop test integrity` | fewer collected tests than the base, or a new skip / xfail / importorskip, without an owner's approval | the PR's base commit |
 | `loop review` | (not a pass/fail check) the reviewer's verdict; stops at `review.max_rounds` and labels `needs-owner` | the PR's base commit |
+| `loop auto-merge` | (not a pass/fail check) turns GitHub's auto-merge on or off; see below | the PR's base commit |
 
 The PR that first installs the loop in a repo fails the first two checks by design (the base has no loop yet): the owner merges it by hand.
+
+The reviewer is told each changed path's zone, computed by `devkit_loop.prompt` from the base's zones; it never works zones out
+from the patterns. The path guard and the prompt list a renamed file under both names (`git diff --no-renames`), so moving a red
+file somewhere green is still red.
+
+## Auto-merge (SCRUM-301)
+
+With `merge.auto = true` (allowed only with `review.mode = "gate"` and a non-empty `merge.auto_authors`), `loop-automerge.yml` turns
+GitHub's auto-merge on for a PR when: its author is one of `merge.auto_authors` (the loop's bots; a human's PR never merges itself),
+it is open, not a draft and targets `project.base_branch`, the kill switch is off, every changed path (renames under both names) is
+green, and the reviewer's latest review on the current head is APPROVED. GitHub then merges once the ruleset's required checks pass
+on that head; the mutation is pinned to the head it was decided for. If every check has already passed, GitHub will not queue it, so
+the PR is merged directly, pinned to that head. When any condition stops holding (a new push, a red path, a dismissed approval), the
+loop turns auto-merge off again, but only where its own identity turned it on.
+
+It merges as the loop App (`LOOP_REVIEWER_APP_ID`), which then needs Contents: Read and write; without the App it does nothing,
+because a merge made with the workflow's `GITHUB_TOKEN` would not start the base branch's workflows (tests, deploy). The reviewer's
+own token is still minted with contents read only. Owner setup: Settings → General → "Allow auto-merge"; the ruleset requires the
+tests, `loop path guard` and `loop test integrity` checks. The reviewer's approval is the merge decision, so the review check need not
+be required.
+
+Limit: required checks are matched by name, so a PR that edits the caller workflow could fake them. `.github/**` must be red, and a
+red PR never gets auto-merge.
 
 ## Budget
 
