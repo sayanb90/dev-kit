@@ -11,6 +11,8 @@ Shared agent tooling for my projects. Private.
 | `reconciler/PROMPT.md` | Nightly cloud task: compare Jira, GitHub and runbooks; report drift |
 | `.claude/skills/reconcile/` | `/reconcile`: run the reconciler by hand in any session that has dev-kit, the project repos and Jira |
 | `.claude/skills/sync-docs/` | `/sync-docs`: in a session on one project repo, compare Jira with what the repo shows, update that repo's runbook through a draft PR and the engineering status block in Notion |
+| `loop/` | The agent loop (find, author, review, merge, deploy, verify): base config, the `devkit_loop` package each repo vendors, prompts. See `loop/README.md` |
+| `.github/workflows/loop-*.yml` | Reusable workflows for the loop: path guard, test integrity, reviewer |
 | `routines/sprint-digest.md` | Prompt and settings for the scheduled sprint digest: Jira to a polished update in Notion. Pasted into a scheduled task, since a task cannot read this repo |
 
 ## Principles

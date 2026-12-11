@@ -1,0 +1,148 @@
+# Agent loop: reviewer (SCRUM-287).  Runs Claude as an independent reviewer on a PR that is ready for review, up to
+# review.max_rounds rounds, within the token and run budget, and records each round in one status comment on the PR.
+#
+#   jobs:
+#     review:
+#       if: github.event_name == 'pull_request'
+#       uses: sayanb90/dev-kit/.github/workflows/loop-review.yml@<pinned ref>
+#       with:
+#         loop-enabled: ${{ vars.LOOP_ENABLED }}
+#       secrets: inherit
+#
+# Secrets: CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY (the reviewer's model access); LOOP_REVIEWER_APP_ID and
+# LOOP_REVIEWER_PRIVATE_KEY (optional: the reviewer's own GitHub App; without them it reviews as github-actions[bot]).
+# review.reviewer_logins in the repo's .devkit/loop.toml must name that identity.
+# The prompt, the checklist, the mode and the limits come from the BASE commit's .devkit/, never from the PR.
+name: loop review
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        type: string
+        default: "3.13"
+      loop-enabled:
+        type: string
+        description: the repo variable LOOP_ENABLED; "false" is the kill switch
+        default: "true"
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: false
+      ANTHROPIC_API_KEY:
+        required: false
+      LOOP_REVIEWER_APP_ID:
+        required: false
+      LOOP_REVIEWER_PRIVATE_KEY:
+        required: false
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: loop-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  review:
+    name: loop review
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      HAS_APP: ${{ secrets.LOOP_REVIEWER_APP_ID != '' }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Reviewer identity
+        id: app
+        if: env.HAS_APP == 'true'
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.LOOP_REVIEWER_APP_ID }}
+          private-key: ${{ secrets.LOOP_REVIEWER_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Check out the base commit's loop (prompt, checklist, limits)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          BASE="$RUNNER_TEMP/base"
+          git worktree add --detach "$BASE" "$BASE_SHA"
+          echo "BASE=$BASE" >> "$GITHUB_ENV"
+          if [ ! -f "$BASE/.devkit/loop.toml" ]; then echo "The base branch has no loop config yet: no review."; fi
+
+      - name: Gate (kill switch, rounds, budget)
+        id: gate
+        env:
+          GITHUB_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          LOOP_ENABLED: ${{ inputs.loop-enabled }}
+        run: |
+          if [ ! -f "$BASE/.devkit/loop.toml" ]; then echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          cd "$BASE/.devkit/loop"
+          python -I -c 'import sys; sys.path.insert(0, "."); from devkit_loop.reviewgate import main; raise SystemExit(main())' \
+            gate --config "$BASE/.devkit/loop.toml" --repo "$REPO" --pr "$PR" --head-sha "$HEAD_SHA" --enabled "${LOOP_ENABLED:-true}"
+
+      - name: Build the prompt
+        id: prompt
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          cd "$BASE/.devkit/loop"
+          python -I - "$BASE/.devkit/loop.toml" "$REPO" "$PR" "$HEAD_SHA" > "$RUNNER_TEMP/prompt.md" <<'EOF'
+          import sys
+          sys.path.insert(0, ".")
+          from pathlib import Path
+          from devkit_loop import config
+          cfg = config.load(Path(sys.argv[1]))
+          repo, pr, sha = sys.argv[2:5]
+          review = cfg["review"]
+          print(Path("prompts/reviewer.md").read_text())
+          print("## This run\n")
+          print(f"- Repository {repo}, pull request #{pr}, head commit {sha}.")
+          print(f"- Mode: **{review['mode']}**. " + ("Use --approve or --request-changes." if review["mode"] == "gate"
+                else "Use `gh pr review --comment` only; do not approve or request changes."))
+          print(f"- Red-zone patterns: {', '.join(cfg['zones']['red']) or '(none)'}; any path no pattern names is red too.")
+          print("\n## Repo checklist\n")
+          for item in review["checklist"] or ["(none)"]:
+              print(f"- {item}")
+          EOF
+          {
+            echo "text<<LOOP_PROMPT_EOF"
+            cat "$RUNNER_TEMP/prompt.md"
+            echo "LOOP_PROMPT_EOF"
+          } >> "$GITHUB_OUTPUT"
+          python -I -c 'import sys,tomllib; c=tomllib.load(open(sys.argv[1],"rb")); print("max_turns=%d" % c.get("review",{}).get("max_turns",30))' "$BASE/.devkit/loop.toml" >> "$GITHUB_OUTPUT"
+
+      - name: Review
+        id: claude
+        if: steps.gate.outputs.go == 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          prompt: ${{ steps.prompt.outputs.text }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ steps.app.outputs.token || github.token }}
+          claude_args: >-
+            --max-turns ${{ steps.prompt.outputs.max_turns || 30 }}
+            --allowedTools "Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr review:*),Read,Grep,Glob"
+
+      - name: Record the round (verdict and tokens)
+        if: always() && steps.gate.outputs.go == 'true'
+        env:
+          GITHUB_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          cd "$BASE/.devkit/loop"
+          python -I -c 'import sys; sys.path.insert(0, "."); from devkit_loop.reviewgate import main; raise SystemExit(main())' \
+            record --config "$BASE/.devkit/loop.toml" --repo "$REPO" --pr "$PR" --head-sha "$HEAD_SHA" \
+            ${EXECUTION_FILE:+--execution-file "$EXECUTION_FILE"}
