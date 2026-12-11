@@ -21,7 +21,7 @@ work state.
 | `reconciler/PROMPT.md` | The reconciler's procedure, used by `/reconcile` and meant for a scheduled task (Monday, Wednesday, Friday) |
 | `routines/sprint-digest.md` | The scheduled sprint digest: Jira to a polished update in Notion. A scheduled task cannot read this repo, so its prompt is pasted in; this file is the source of truth |
 | `loop/` | The agent loop (find, author, review, merge, deploy, verify): `base.toml`, the `devkit_loop` package each repo vendors, prompts, tests. See [`loop/README.md`](loop/README.md) |
-| `.github/workflows/loop-*.yml` | Reusable workflows for the loop: `loop-pathguard`, `loop-integrity`, `loop-review`; `loop-tests` runs the loop's own tests |
+| `.github/workflows/loop-*.yml` | Reusable workflows for the loop: `loop-pathguard`, `loop-integrity`, `loop-review`, `loop-dispatch`, `loop-author`; `loop-tests` runs the loop's own tests |
 
 Vision, the resident ops agent on the JARVIS VPS, lives in the JARVIS repo (`.claude/skills/vision/`, `deploy/vision/`), not here.
 
@@ -61,7 +61,7 @@ from `registry.yaml`.
 | Reconciler as a scheduled task | Not scheduled; run by hand with `/reconcile` |
 | Sprint digest routine | The prompt is here; the scheduled task is set up by hand on claude.ai |
 | Agent loop, core and reusable workflows | In review (SCRUM-286, SCRUM-287); JARVIS is the first repo to adopt it (SCRUM-288 to SCRUM-291) |
-| Loop dispatcher and digest | Being built (SCRUM-292) |
+| Loop dispatcher, author workflow and digest | In review (SCRUM-292); needs the author's own GitHub App before it can run |
 
 ## Tests
 

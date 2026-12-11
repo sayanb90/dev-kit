@@ -1,0 +1,79 @@
+# Agent loop: dispatcher (SCRUM-292).  Every tick it reads the Jira tickets offered to the loop (label dispatch.ready_label and the
+# project label, status To Do) and starts the repo's author workflow once per ticket, within the kill switch, budget.authors_per_day,
+# budget.tokens_per_day and budget.max_concurrent_authors; an author quiet for dispatch.restart_after_hours is restarted once.
+# The rules are in loop/devkit_loop/dispatcher.py.  The config is the default branch's .devkit/loop.toml.
+#
+#   on:
+#     schedule:
+#       - cron: "17,47 * * * *"
+#     workflow_dispatch:
+#       inputs:
+#         dry-run: {type: boolean, default: true}
+#   jobs:
+#     dispatch:
+#       uses: sayanb90/dev-kit/.github/workflows/loop-dispatch.yml@<pinned ref>
+#       with:
+#         loop-enabled: ${{ vars.LOOP_ENABLED }}
+#         dry-run: ${{ inputs.dry-run == true }}
+#       secrets: inherit
+#
+# Secrets: JIRA_EMAIL and JIRA_API_TOKEN (read access to the project is enough).  The workflow token starts the author workflow
+# (workflow_dispatch is allowed with it); it needs `actions: write`.
+name: loop dispatch
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        type: string
+        default: "3.13"
+      loop-enabled:
+        type: string
+        description: the repo variable LOOP_ENABLED; "false" is the kill switch
+        default: "true"
+      dry-run:
+        type: boolean
+        description: print the plan; start nothing
+        default: false
+    secrets:
+      JIRA_EMAIL:
+        required: false
+      JIRA_API_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+  actions: write
+  pull-requests: read
+  issues: read
+
+concurrency:
+  group: loop-dispatch
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    name: loop dispatch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Dispatch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          LOOP_ENABLED: ${{ inputs.loop-enabled }}
+          DRY: ${{ inputs.dry-run && 'true' || '' }}
+        run: |
+          if [ ! -f .devkit/loop.toml ]; then echo "No .devkit/loop.toml on the default branch: nothing to do."; exit 0; fi
+          cd .devkit/loop
+          python -I -c 'import sys; sys.path.insert(0, "."); from devkit_loop.dispatcher import main; raise SystemExit(main())' \
+            --config "$GITHUB_WORKSPACE/.devkit/loop.toml" --repo "$GITHUB_REPOSITORY" --enabled "${LOOP_ENABLED:-true}" ${DRY:+--dry-run}
