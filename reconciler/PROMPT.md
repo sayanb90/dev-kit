@@ -21,7 +21,8 @@ You start with no memory. All state is in Jira, GitHub and the repos. Use `regis
    - branch with commits whose ticket is still To Do
    - ticket In Progress or In Review with no activity for 7+ days
    - work (merged PR or branch) with no ticket key
-   - epic status that disagrees with its children (In Progress if any child is; Done if all are)
+   - epic status that disagrees with its children (In Progress if any child is; Done if all are). This covers the project's default epic and every goal epic (labels `<label>` and `loop:goal`, see `shared/goal-epics.md`). A goal epic labelled `loop:goal-met` but not Done is expected: the owner closes it
+   - a ticket with the project label whose parent is neither the default epic nor a goal epic of the project
    - Notion runbook items ticked or unticked that disagree with the merged code or the ticket status
 4. **Sprint.** Using the Jira board in the registry: the active and next sprint should each run Monday 00:00 to Sunday 23:59 India time with no gap, and a sprint for next week should exist. List the active sprint's tickets by status. Flag In Progress and In Review tickets that are not in the active sprint.
 5. **Quality drift:** for each merged PR, note if its ticket's acceptance criteria are not evidently met by the diff.
