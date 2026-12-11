@@ -10,9 +10,9 @@
 #         loop-enabled: ${{ vars.LOOP_ENABLED }}
 #       secrets: inherit
 #
-# Secrets: LOOP_REVIEWER_APP_ID and LOOP_REVIEWER_PRIVATE_KEY, the loop App, which needs Contents: Read and write and Pull requests:
-# Read and write on the repo.  Without them this job does nothing: a merge made with the workflow's own GITHUB_TOKEN does not start
-# the base branch's workflows (its tests and the deploy), so it is never used to merge.
+# It decides with the read-only workflow token; only when auto-merge must be turned on or off does it mint a token from the loop App
+# (LOOP_REVIEWER_APP_ID, LOOP_REVIEWER_PRIVATE_KEY), which needs Contents: Read and write and Pull requests: Read and write on the
+# repo.  The workflow's own GITHUB_TOKEN never merges: a merge made with it does not start the base branch's workflows (tests, deploy).
 # The code and the config come from the BASE commit's .devkit/, never from the PR.
 name: loop auto-merge
 
@@ -51,34 +51,17 @@ jobs:
       PR: ${{ github.event.pull_request.number }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
-      - name: No loop App, no auto-merge
-        if: env.HAS_APP != 'true'
-        run: echo "LOOP_REVIEWER_APP_ID is not set; auto-merge needs the loop App (a GITHUB_TOKEN merge would skip the base branch's workflows)."
-
-      - name: Loop identity (may merge)
-        id: app
-        if: env.HAS_APP == 'true'
-        uses: actions/create-github-app-token@v2
-        with:
-          app-id: ${{ secrets.LOOP_REVIEWER_APP_ID }}
-          private-key: ${{ secrets.LOOP_REVIEWER_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: write
-
       - uses: actions/checkout@v4
-        if: env.HAS_APP == 'true'
         with:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
 
       - uses: actions/setup-python@v5
-        if: env.HAS_APP == 'true'
         with:
           python-version: ${{ inputs.python-version }}
 
       - name: Check out the base commit's loop (the PR cannot change the rules that merge it)
-        if: env.HAS_APP == 'true'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
@@ -86,16 +69,43 @@ jobs:
           git worktree add --detach "$BASE" "$BASE_SHA"
           echo "BASE=$BASE" >> "$GITHUB_ENV"
 
-      - name: Auto-merge decision
-        if: env.HAS_APP == 'true'
+      - name: Decide (read-only workflow token)
+        id: plan
         env:
-          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+          GITHUB_TOKEN: ${{ github.token }}
           LOOP_ENABLED: ${{ inputs.loop-enabled }}
         run: |
           if [ ! -f "$BASE/.devkit/loop/devkit_loop/automerge.py" ] || [ ! -f "$BASE/.devkit/loop.toml" ]; then
             echo "The base branch's loop has no auto-merge yet: nothing to do."
+            echo "action=none" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          cd "$BASE/.devkit/loop"
+          python -I -c 'import sys; sys.path.insert(0, "."); from devkit_loop.automerge import main; raise SystemExit(main())' \
+            --plan --config "$BASE/.devkit/loop.toml" --repo "$REPO" --pr "$PR" --event-head-sha "$HEAD_SHA" --enabled "${LOOP_ENABLED:-true}"
+
+      - name: No loop App, no auto-merge
+        if: steps.plan.outputs.action != 'none' && env.HAS_APP != 'true'
+        run: |
+          echo "Auto-merge should be turned ${{ steps.plan.outputs.action == 'enable' && 'on' || 'off' }}, but LOOP_REVIEWER_APP_ID is not set: a GITHUB_TOKEN merge would skip the base branch's workflows."
+          exit 1
+
+      - name: Loop identity (may merge)
+        id: app
+        if: steps.plan.outputs.action != 'none' && env.HAS_APP == 'true'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.LOOP_REVIEWER_APP_ID }}
+          private-key: ${{ secrets.LOOP_REVIEWER_PRIVATE_KEY }}
+          permission-contents: write          # the App needs Contents: Read and write on the repo (SCRUM-301 owner setup)
+          permission-pull-requests: write
+
+      - name: Apply (re-decides on fresh state, then acts)
+        if: steps.plan.outputs.action != 'none' && env.HAS_APP == 'true'
+        env:
+          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+          LOOP_ENABLED: ${{ inputs.loop-enabled }}
+        run: |
           cd "$BASE/.devkit/loop"
           python -I -c 'import sys; sys.path.insert(0, "."); from devkit_loop.automerge import main; raise SystemExit(main())' \
             --config "$BASE/.devkit/loop.toml" --repo "$REPO" --pr "$PR" --event-head-sha "$HEAD_SHA" --enabled "${LOOP_ENABLED:-true}"

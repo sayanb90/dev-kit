@@ -192,6 +192,30 @@ class ApplyAndCliTests(unittest.TestCase):
         self.assertEqual(api.mutations(), [])
         self.assertIn("left as it is", out)
 
+    def test_plan_changes_nothing_and_names_the_action(self):
+        import os
+        out_file = Path(tempfile.mkdtemp()) / "out"
+        os.environ["GITHUB_OUTPUT"] = str(out_file)
+        try:
+            for p, files, expected in [(pr(), ("signals/x.py",), "enable"),
+                                       (pr(auto_merge={"enabled_by": {"login": REV}}), ("signals/x.py",), "none"),
+                                       (pr(auto_merge={"enabled_by": {"login": REV}}), ("data_layer/upstox/feed.py",), "disable"),
+                                       (pr(user={"login": "owner"}), ("signals/x.py",), "none"),
+                                       (pr(user={"login": "owner"}, auto_merge={"enabled_by": {"login": "owner"}}), ("x",), "none")]:
+                out_file.write_text("")
+                api = FakeApi(p, files=files)
+                with redirect_stdout(io.StringIO()):
+                    tmp = Path(tempfile.mkdtemp()) / "loop.toml"
+                    tmp.write_text(f'extends = "dev-kit:loop/base.toml@v1"\n[project]\nbase_branch = "master"\n'
+                                   f'[zones]\nred = ["data_layer/upstox/**"]\ngreen = ["**"]\n'
+                                   f'[review]\nmode = "gate"\nreviewer_logins = ["{REV}"]\n'
+                                   f'[merge]\nauto = true\nauto_authors = ["{BOT}"]\n')
+                    code = automerge.main(["--plan", "--config", str(tmp), "--repo", "o/r", "--pr", "7"], api=api)
+                self.assertEqual((code, out_file.read_text()), (0, f"action={expected}\n"), p)
+                self.assertEqual([c for c in api.calls if c[0] != "GET"], [])          # nothing written
+        finally:
+            del os.environ["GITHUB_OUTPUT"]
+
     def test_new_push_without_approval_turns_it_off(self):
         api = FakeApi(pr(head={"sha": "h2"}, auto_merge={"enabled_by": {"login": REV}}), reviews=approved("h1"))
         tmp_out = self.run_cli(api)[1]
@@ -228,12 +252,19 @@ class WorkflowTests(unittest.TestCase):
     def read(self, name):
         return (ROOT / ".github" / "workflows" / name).read_text()
 
-    def test_automerge_workflow_runs_base_code_with_a_merge_capable_app_token(self):
+    def test_automerge_workflow_decides_read_only_and_merges_only_with_the_app_token(self):
         wf = self.read("loop-automerge.yml")
         self.assertIn("devkit_loop.automerge import main", wf)
         self.assertIn('"$BASE/.devkit/loop.toml"', wf)
         self.assertIn("permission-contents: write", wf)
-        self.assertNotIn("github.token", wf)               # never merges with GITHUB_TOKEN: master's workflows would not run
+        steps = wf.split("      - name: ")
+        plan = next(s for s in steps if s.startswith("Decide"))
+        self.assertIn("--plan", plan)
+        self.assertIn("GITHUB_TOKEN: ${{ github.token }}", plan)
+        apply_step = next(s for s in steps if s.startswith("Apply"))
+        self.assertNotIn("--plan", apply_step)
+        self.assertIn("GITHUB_TOKEN: ${{ steps.app.outputs.token }}", apply_step)   # never GITHUB_TOKEN: master's workflows would not run
+        self.assertIn("steps.plan.outputs.action != 'none'", apply_step)
 
     def test_review_token_is_read_only_on_contents_and_prompt_lists_zones(self):
         wf = self.read("loop-review.yml")
