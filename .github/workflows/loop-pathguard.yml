@@ -1,0 +1,71 @@
+# Agent loop: path guard (SCRUM-287).  A required check: fails when a PR changes a red or unlisted path without an owner's approval
+# of its current head.  Called from a repo's workflow on pull_request and pull_request_review events:
+#
+#   jobs:
+#     pathguard:
+#       uses: sayanb90/dev-kit/.github/workflows/loop-pathguard.yml@<pinned ref>
+#
+# The guard's code and the zone list both come from the PR's BASE commit (.devkit/loop/ and .devkit/loop.toml there), never from the
+# PR itself, so a PR cannot loosen the rules that judge it.  If the base has no loop yet (the PR that installs it), the check fails
+# and the owner merges that PR by hand.
+name: loop path guard
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        type: string
+        default: "3.13"
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  pathguard:
+    name: loop path guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Check out the base commit's loop (the PR cannot change its own guard)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          BASE="$RUNNER_TEMP/base"
+          git worktree add --detach "$BASE" "$BASE_SHA"
+          echo "BASE=$BASE" >> "$GITHUB_ENV"
+
+      - name: Changed paths
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git diff --name-only "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/changed.txt"
+          wc -l < "$RUNNER_TEMP/changed.txt"
+
+      - name: Path guard
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          if [ ! -f "$BASE/.devkit/loop.toml" ] || [ ! -d "$BASE/.devkit/loop/devkit_loop" ]; then
+            echo "The base branch has no loop yet (.devkit/loop.toml and .devkit/loop/): this PR installs it, so the owner reviews and merges it by hand."
+            exit 1
+          fi
+          cd "$BASE/.devkit/loop"
+          python -I -c 'import sys; sys.path.insert(0, "."); from devkit_loop.pathguard import main; raise SystemExit(main())' \
+            --config "$BASE/.devkit/loop.toml" --changed "$RUNNER_TEMP/changed.txt" \
+            --repo "$REPO" --pr "$PR" --head-sha "$HEAD_SHA" --author "$AUTHOR"

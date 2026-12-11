@@ -1,0 +1,82 @@
+# Agent loop: test integrity (SCRUM-287).  A required check: fails when a PR collects fewer tests than its base, or adds a skip or
+# xfail, unless an owner approved the PR's current head.  Called from a repo's workflow:
+#
+#   jobs:
+#     integrity:
+#       uses: sayanb90/dev-kit/.github/workflows/loop-integrity.yml@<pinned ref>
+#       with:
+#         setup: pip install -r requirements.lock
+#         collect: python -m pytest --collect-only -q
+#
+# The check's code and the owner list come from the BASE commit.  Both trees are collected with the head's dependencies installed.
+name: loop test integrity
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        type: string
+        default: "3.13"
+      setup:
+        type: string
+        description: shell command run in the head checkout to install what collecting the tests needs
+        default: "true"
+      collect:
+        type: string
+        description: shell command that prints pytest's collect-only summary line
+        default: python -m pytest --collect-only -q
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  integrity:
+    name: loop test integrity
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Check out the base commit (the PR cannot change its own check)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          BASE="$RUNNER_TEMP/base"
+          git worktree add --detach "$BASE" "$BASE_SHA"
+          echo "BASE=$BASE" >> "$GITHUB_ENV"
+
+      - name: Install
+        run: ${{ inputs.setup }}
+
+      - name: The PR's diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: git diff -U0 "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/pr.diff"
+
+      - name: Test integrity
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          COLLECT: ${{ inputs.collect }}
+        run: |
+          if [ ! -d "$BASE/.devkit/loop/devkit_loop" ]; then
+            echo "The base branch has no loop yet: this PR installs it, so the owner reviews and merges it by hand."
+            exit 1
+          fi
+          cd "$BASE/.devkit/loop"
+          python -I -c 'import sys; sys.path.insert(0, "."); from devkit_loop.integrity import main; raise SystemExit(main())' \
+            --base-dir "$BASE" --head-dir "$GITHUB_WORKSPACE" --collect "$COLLECT" --diff "$RUNNER_TEMP/pr.diff" \
+            --config "$BASE/.devkit/loop.toml" --repo "$REPO" --pr "$PR" --head-sha "$HEAD_SHA" --author "$AUTHOR"
