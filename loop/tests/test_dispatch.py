@@ -112,6 +112,23 @@ class PlanTests(unittest.TestCase):
         p = self.plan(runs=[run("SCRUM-4", hours_ago=7)])
         self.assertEqual(p.start, [("SCRUM-4", "restart"), ("SCRUM-1", "start")])
 
+    def test_followups_alone_are_never_restarted(self):
+        """SCRUM-326: the owner's own PRs leave followup runs (skipped, or not) named after their tickets; none is a take."""
+        p = self.plan(ready=(), runs=[run("SCRUM-292", "followup", hours_ago=20), run("SCRUM-300", "followup", hours_ago=18)])
+        self.assertEqual((p.start, p.held), ([], []))
+        # a ticket the loop did start still restarts after its followups go quiet
+        p = self.plan(ready=(), runs=[run("SCRUM-4", hours_ago=12), run("SCRUM-4", "followup", hours_ago=8)])
+        self.assertEqual(p.start, [("SCRUM-4", "restart")])
+
+    def test_skipped_runs_are_ignored(self):
+        """SCRUM-326: the first dry run after LOOP_AUTHORS=on planned restarts of Done tickets from skipped followups."""
+        skipped = {"display_title": "loop author SCRUM-300: test that historical-run.sh passes --window-days followup",
+                   "status": "completed", "conclusion": "skipped", "created_at": "2026-12-11T18:00:00Z"}
+        self.assertIsNone(dispatcher.parse_run(skipped))
+        self.assertIsNotNone(dispatcher.parse_run({**skipped, "conclusion": "success"}))
+        gh = FakeGitHub(runs=[skipped, {**skipped, "display_title": "loop author Merge pull request #141 from x/test/SCRUM-1-y followup"}])
+        self.assertEqual(dispatcher.author_runs(gh, "o/r", "loop-author.yml", NOW - timedelta(days=2)), [])
+
     def test_run_names(self):
         r = dispatcher.parse_run({"display_title": "loop author SCRUM-12 restart", "status": "queued",
                                   "created_at": "2026-12-11T10:00:00Z", "updated_at": "2026-12-11T10:01:00Z"})
