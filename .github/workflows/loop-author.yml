@@ -233,6 +233,8 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ steps.app.outputs.token }}
+          # the dispatcher (github-actions[bot]) and the loop's Apps start these runs; the action refuses other bots (SCRUM-330)
+          allowed_bots: ${{ steps.gate.outputs.allowed_bots }}
           claude_args: >-
             --max-turns ${{ steps.prompt.outputs.max_turns || 80 }}
             --allowedTools "Edit,Write,Read,Grep,Glob,Bash(git:*),Bash(python:*),Bash(python3:*),Bash(pytest:*),Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr list:*),Bash(gh pr comment:*),Bash(gh pr checks:*),Bash(gh run view:*),Bash(gh run list:*)"

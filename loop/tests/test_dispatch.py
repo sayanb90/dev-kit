@@ -257,6 +257,14 @@ class AuthorGateTests(unittest.TestCase):
         ledger = {"rounds": [{"mode": "start", "tokens": 50}]}
         self.assertEqual(self.decide(pr=pr, ledger=ledger, ci="failure", c=cfg(budget={"tokens_per_pr": 50}))[2], ["needs-owner"])
 
+    def test_allowed_bots_are_the_loops_own_identities_only(self):
+        """SCRUM-330: claude-code-action refused the first real run (actor github-actions[bot]); never "*"."""
+        c = cfg()
+        c["review"]["reviewer_logins"] = ["jarvis-loop-reviewer[bot]", "*", "bad login"]
+        self.assertEqual(author.allowed_bots(c).split(","),
+                         ["github-actions", "github-actions[bot]", "jarvis-loop-reviewer", "jarvis-loop-reviewer[bot]",
+                          "loop-author", "loop-author[bot]"])
+
     def test_cli_gate_record_and_ticket(self):
         with tempfile.TemporaryDirectory() as tmp:
             c = write_cfg(tmp)
@@ -269,6 +277,7 @@ class AuthorGateTests(unittest.TestCase):
                                 api=api, now=NOW)
                 outs = dict(line.split("=", 1) for line in out_file.read_text().splitlines())
                 self.assertEqual((outs["go"], outs["action"], outs["ticket"], outs["pr"]), ("true", "run", "SCRUM-1", "3"))
+                self.assertEqual(outs["allowed_bots"], "github-actions,github-actions[bot],loop-author,loop-author[bot]")
                 ex = Path(tmp) / "exec.json"
                 ex.write_text(json.dumps([{"type": "result", "usage": {"input_tokens": 100, "output_tokens": 20,
                                                                        "cache_read_input_tokens": 999}}]))
