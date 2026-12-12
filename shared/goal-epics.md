@@ -85,6 +85,8 @@ The owner approves the newest `proposed` revision by adding the label `loop:appr
 Only a label added by an account in `plan.approvers` (`.devkit/loop.toml`) counts; Jira's changelog says who added it. When the
 planner posts a new `proposed` revision it removes `loop:approved`, so each approval is of one revision. Nothing is created or
 labelled `loop:ready` before approval. `/plan-work` never adds `loop:approved`: the owner hands a goal to the loop by adding it.
+The one place `/plan-work` adds `loop:ready` is a single green-only task it has just created, when the owner asks in the same
+request for it to go to the loop ("hand it to the loop"); never a goal's tasks.
 
 A re-plan is `applied` without asking only when it adds at most `plan.max_new_without_approval` tickets, cancels none that are in
 flight, and changes neither the statement nor the done check. Anything bigger is `proposed`.
