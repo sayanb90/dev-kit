@@ -147,6 +147,8 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ steps.app.outputs.token || github.token }}
+          # the author App marks its drafts ready and pushes follow-ups; the action refuses bots not named here (SCRUM-330)
+          allowed_bots: ${{ steps.gate.outputs.allowed_bots }}
           claude_args: >-
             --max-turns ${{ steps.prompt.outputs.max_turns || 30 }}
             --allowedTools "Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr review:*),Read,Grep,Glob"

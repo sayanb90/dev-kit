@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -272,7 +273,17 @@ class ReviewGateTests(unittest.TestCase):
         ex = tmp / "exec.json"
         ex.write_text(json.dumps([{"type": "result", "usage": {"input_tokens": 50, "output_tokens": 5}}]))
         common = ["--config", str(cfgp), "--repo", "o/r", "--pr", "7"]
-        self.assertEqual(reviewgate.main(["gate", *common], api=api, now=now), 0)
+        out = tmp / "gate.out"
+        os.environ["GITHUB_OUTPUT"] = str(out)
+        try:
+            self.assertEqual(reviewgate.main(["gate", *common], api=api, now=now), 0)
+        finally:
+            del os.environ["GITHUB_OUTPUT"]
+        outs = dict(line.split("=", 1) for line in out.read_text().splitlines())
+        # SCRUM-330: the author App marks drafts ready, so the reviewer's action must allow the loop's own bots (and only them)
+        self.assertIn("rev[bot]", outs["allowed_bots"].split(","))
+        self.assertIn("github-actions[bot]", outs["allowed_bots"].split(","))
+        self.assertNotIn("*", outs["allowed_bots"])
         self.assertEqual(reviewgate.main(["record", *common, "--execution-file", str(ex)], api=api, now=now), 0)
         _, status = reviewgate.parse_status(comments, ["rev[bot]"])
         self.assertEqual(status["rounds"], [{"at": "2026-12-11T10:00:00Z", "sha": "h1", "verdict": "changes", "tokens": 55}])
