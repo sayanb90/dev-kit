@@ -46,6 +46,7 @@ permissions:
   actions: write
   pull-requests: read
   issues: read
+  deployments: read           # SCRUM-302: a ticket's blockers must be deployed, read from GitHub deployments
 
 concurrency:
   group: loop-dispatch

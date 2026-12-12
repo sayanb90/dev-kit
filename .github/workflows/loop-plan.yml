@@ -1,0 +1,287 @@
+# Agent loop: planner (SCRUM-302).  Turns an approved goal epic into tickets, offers each to the dispatcher once what blocks it is
+# merged and deployed, runs the done check, re-plans, and hands the goal back to the owner when the check passes.
+# The rules are in loop/devkit_loop/planner.py; the goal format is dev-kit's shared/goal-epics.md.
+#
+#   name: loop plan
+#   run-name: loop plan ${{ inputs.goal || 'scan' }}
+#   on:
+#     schedule:
+#       - cron: "7,37 * * * *"
+#     workflow_dispatch:
+#       inputs:
+#         goal: {type: string, default: ""}          # empty: start one run per open goal
+#         dry-run: {type: boolean, default: true}    # manual runs default to a dry run; the scan starts real ones (dry-run false)
+#   jobs:
+#     plan:
+#       if: vars.LOOP_PLANNER == 'on' || github.event_name == 'workflow_dispatch'
+#       uses: sayanb90/dev-kit/.github/workflows/loop-plan.yml@<pinned ref>
+#       with:
+#         loop-enabled: ${{ vars.LOOP_ENABLED }}
+#         goal: ${{ inputs.goal }}
+#         dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
+#         workflow: loop-plan.yml                    # this caller's file name: the scan starts it once per goal
+#         setup: pip install -r requirements.lock    # before a `ci` done check
+#       secrets: inherit
+#
+# Jobs, per goal: decide (reads Jira and GitHub) -> check (runs the approved done check on the live commit, with no secrets and a
+# read-only token) -> model (proposes a plan as a JSON block in its answer, with read-only tools; it writes nothing) -> apply (validates the
+# proposal and does every Jira write).  Secrets: JIRA_EMAIL and JIRA_API_TOKEN (a Jira user that can create, link, label and
+# comment in the project; its account id goes in plan.writers), CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY.
+name: loop plan
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        type: string
+        default: "3.13"
+      loop-enabled:
+        type: string
+        default: "true"
+      goal:
+        type: string
+        default: ""
+      dry-run:
+        type: boolean
+        default: false
+      workflow:
+        type: string
+        description: the caller workflow's file name (the scan starts it once per open goal)
+        default: loop-plan.yml
+      setup:
+        type: string
+        description: command that installs the repo's dependencies before a `ci` done check
+        default: ""
+      check-timeout-minutes:
+        type: number
+        default: 30
+    secrets:
+      JIRA_EMAIL:
+        required: false
+      JIRA_API_TOKEN:
+        required: false
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: false
+      ANTHROPIC_API_KEY:
+        required: false
+
+permissions:
+  contents: read
+  actions: write
+  pull-requests: read
+  issues: read
+  deployments: read
+
+concurrency:
+  group: loop-plan-${{ inputs.goal || 'scan' }}
+  cancel-in-progress: false
+
+env:
+  PLANNER_PY: import sys; sys.path.insert(0, "."); from devkit_loop.planner import main; raise SystemExit(main())
+
+jobs:
+  scan:
+    name: loop plan (scan)
+    if: inputs.goal == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+      - name: Start one planner run per open goal
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          LOOP_ENABLED: ${{ inputs.loop-enabled }}
+          WORKFLOW: ${{ inputs.workflow }}
+          REF: ${{ github.event.repository.default_branch }}
+          DRY: ${{ inputs.dry-run && 'true' || '' }}
+        run: |
+          if [ ! -f .devkit/loop.toml ]; then echo "No .devkit/loop.toml on the default branch: nothing to do."; exit 0; fi
+          cd .devkit/loop
+          python -I -c "$PLANNER_PY" goals --config "$GITHUB_WORKSPACE/.devkit/loop.toml" --repo "$GITHUB_REPOSITORY" \
+            --enabled "${LOOP_ENABLED:-true}" --dispatch "$WORKFLOW" --ref "$REF" ${DRY:+--dry-run}
+
+  decide:
+    name: loop plan (decide)
+    if: inputs.goal != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      need: ${{ steps.decide.outputs.need }}
+      check_command: ${{ steps.decide.outputs.check_command }}
+      check_sha: ${{ steps.decide.outputs.check_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+      - name: Decide
+        id: decide
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          LOOP_ENABLED: ${{ inputs.loop-enabled }}
+          GOAL: ${{ inputs.goal }}
+        run: |
+          cd .devkit/loop
+          python -I -c "$PLANNER_PY" decide --config "$GITHUB_WORKSPACE/.devkit/loop.toml" --repo "$GITHUB_REPOSITORY" --goal "$GOAL" \
+            --enabled "${LOOP_ENABLED:-true}"
+
+  check:
+    name: loop plan (done check)
+    needs: decide
+    if: needs.decide.outputs.need == 'check'
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.check-timeout-minutes }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.decide.outputs.check_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+      - name: Dependencies
+        if: inputs.setup != ''
+        env:
+          SETUP: ${{ inputs.setup }}
+        run: bash -c "$SETUP"
+      - name: Done check (the command from the owner-approved plan; no secrets in this job)
+        env:
+          COMMAND: ${{ needs.decide.outputs.check_command }}
+          SHA: ${{ needs.decide.outputs.check_sha }}
+        run: |
+          set +e
+          bash -c "$COMMAND" > "$RUNNER_TEMP/check.out" 2>&1
+          code=$?
+          set -e
+          tail -n 50 "$RUNNER_TEMP/check.out"
+          tail -c 3000 "$RUNNER_TEMP/check.out" > "$RUNNER_TEMP/check.tail"
+          jq -n --arg sha "$SHA" --argjson code "$code" --rawfile out "$RUNNER_TEMP/check.tail" \
+            '{sha: $sha, passed: ($code == 0), exit_code: $code, output: $out}' > "$RUNNER_TEMP/check.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: loop-plan-check
+          path: ${{ runner.temp }}/check.json
+          retention-days: 7
+
+  model:
+    name: loop plan (model)
+    needs: [decide, check]
+    if: always() && needs.decide.result == 'success' && needs.decide.outputs.need != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      deployments: read
+      pull-requests: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+      - uses: actions/download-artifact@v4
+        if: needs.check.result == 'success'
+        with:
+          name: loop-plan-check
+          path: ${{ runner.temp }}/in
+      - name: Does the goal need the model now?
+        id: decide
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          LOOP_ENABLED: ${{ inputs.loop-enabled }}
+          GOAL: ${{ inputs.goal }}
+        run: |
+          cd .devkit/loop
+          python -I -c "$PLANNER_PY" decide --config "$GITHUB_WORKSPACE/.devkit/loop.toml" --repo "$GITHUB_REPOSITORY" --goal "$GOAL" \
+            --enabled "${LOOP_ENABLED:-true}" --check "$RUNNER_TEMP/in/check.json" --prompt-out "$RUNNER_TEMP/prompt.md"
+          if [ -f "$RUNNER_TEMP/prompt.md" ]; then
+            { echo "text<<LOOP_PROMPT_EOF"; cat "$RUNNER_TEMP/prompt.md"; echo "LOOP_PROMPT_EOF"; } >> "$GITHUB_OUTPUT"
+          fi
+          python -I -c 'import sys,tomllib; c=tomllib.load(open(sys.argv[1],"rb")); print("max_turns=%d" % c.get("plan",{}).get("max_turns",40))' \
+            "$GITHUB_WORKSPACE/.devkit/loop.toml" >> "$GITHUB_OUTPUT"
+      - name: Planner (proposes; read-only tools)
+        id: claude
+        if: steps.decide.outputs.need == 'plan' || steps.decide.outputs.need == 'replan'
+        uses: anthropics/claude-code-action@v1
+        with:
+          prompt: ${{ steps.decide.outputs.text }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          claude_args: >-
+            --max-turns ${{ steps.decide.outputs.max_turns || 40 }}
+            --allowedTools "Read,Grep,Glob,Bash(git log:*),Bash(git show:*),Bash(ls:*)"
+      - name: Keep the proposal (the plan is the JSON block in the model's final answer)
+        if: always() && steps.claude.outcome != 'skipped'
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          if [ -n "$EXECUTION_FILE" ] && [ -f "$EXECUTION_FILE" ]; then cp "$EXECUTION_FILE" "$RUNNER_TEMP/out/execution.json"; fi
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.claude.outcome != 'skipped'
+        with:
+          name: loop-plan-proposal
+          path: ${{ runner.temp }}/out/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  apply:
+    name: loop plan (apply)
+    needs: [decide, check, model]
+    if: always() && needs.decide.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      deployments: read
+      pull-requests: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+      - uses: actions/download-artifact@v4
+        if: needs.check.result == 'success'
+        with:
+          name: loop-plan-check
+          path: ${{ runner.temp }}/in
+      - uses: actions/download-artifact@v4
+        if: needs.model.result == 'success'
+        continue-on-error: true
+        with:
+          name: loop-plan-proposal
+          path: ${{ runner.temp }}/in
+      - name: Apply
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          JIRA_EMAIL: ${{ secrets.JIRA_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          LOOP_ENABLED: ${{ inputs.loop-enabled }}
+          GOAL: ${{ inputs.goal }}
+          DRY: ${{ inputs.dry-run && 'true' || '' }}
+        run: |
+          cd .devkit/loop
+          python -I -c "$PLANNER_PY" apply --config "$GITHUB_WORKSPACE/.devkit/loop.toml" --repo "$GITHUB_REPOSITORY" --goal "$GOAL" \
+            --enabled "${LOOP_ENABLED:-true}" --check "$RUNNER_TEMP/in/check.json" \
+            --execution-file "$RUNNER_TEMP/in/execution.json" ${DRY:+--dry-run}
