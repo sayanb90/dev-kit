@@ -1,4 +1,6 @@
 # Source of truth for which repo belongs to which Jira epic.
+# `epic` is a project's default epic, the parent of one-off tasks. Large goals get their own epics labelled `loop:goal`
+# (shared/goal-epics.md), so the `label`, not the epic, is what ties a ticket to its project: query by label.
 # Skills and the reconciler read this; each repo's AGENTS.md carries the same facts for humans.
 jira:
   site: https://tensort.atlassian.net

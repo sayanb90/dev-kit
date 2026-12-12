@@ -11,7 +11,7 @@ If the PR for this branch is already merged, do only step 7, with Status set to 
 
 ## Steps
 
-1. **Read the ticket.** Fetch it with the Atlassian connector (get the `cloudId` from `getAccessibleAtlassianResources`). Note the acceptance criteria, the labels and the parent epic.
+1. **Read the ticket.** Fetch it with the Atlassian connector (get the `cloudId` from `getAccessibleAtlassianResources`). Note the acceptance criteria, the labels and the parent epic. The parent is either the project's default epic or a goal epic (labels `<label>` and `loop:goal`, see `shared/goal-epics.md`); both are fine. For a goal's task, also note what blocks it: say so in the report if a blocker is not merged yet.
 2. **Verify against the criteria.** Walk the diff against each criterion and mark it met, not met, or unverifiable. Check the Notion runbook section the ticket points at: does the code do what it promises? Report mismatches plainly before opening the PR; do not paper over them.
 3. **Run the repo's checks.** Use the gate documented in the repo (`AGENTS.md` / `CLAUDE.md` / README). Report failures with their output; do not open a PR on a red gate unless the user says so.
 4. **Update the runbook in Notion.** Tick or amend the relevant item on the project's Runbook page (see `registry.yaml`), following `shared/notion-standards.md`. Never edit the automatic status callout; any other change goes in prose the user can review.

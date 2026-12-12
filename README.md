@@ -3,7 +3,7 @@
 Shared agent tooling for my projects. Private. It holds procedures, standards and code; it holds no project knowledge and no
 work state.
 
-- **Jira** (`SCRUM`, one epic and one label per project) holds work state.
+- **Jira** (`SCRUM`, one label and one default epic per project, plus a goal epic per large goal: `shared/goal-epics.md`) holds work state.
 - **Notion** holds each project's documentation: the Runbook and the "Plan, research and engineering" page.
 - **This repo** holds the tooling that keeps those two and the code in step.
 
@@ -13,7 +13,8 @@ work state.
 |---|---|
 | `registry.yaml` | Every project: repo, Jira epic and label, base branch, Notion page ids, what Done means. Also the Jira site, the assignee for every ticket agents create, and the transition ids |
 | `shared/notion-standards.md` | How every skill writes to Notion: diagrams as uploaded images with the Mermaid source in a toggle, one-line LaTeX, code, the verify step |
-| `skills/plan-work/` | `/plan-work`: idea → Notion runbook update + Jira tasks with acceptance criteria |
+| `shared/goal-epics.md` | When work becomes a goal, and the goal epic's Jira shape, plan comment, labels and approval, shared by `/plan-work` and the loop's planner |
+| `skills/plan-work/` | `/plan-work`: idea → one task or a goal → Notion runbook update + Jira tasks with acceptance criteria (a goal: its own epic, a done check, Blocks links) |
 | `skills/ship/` | `/ship`: verify against the ticket, run the repo's checks, draft PR, ticket to In Review, a leadership note |
 | `stubs/plan-work/`, `stubs/ship/` | The pointer files each project repo carries in `.claude/skills/<skill>/SKILL.md` (see below) |
 | `.claude/skills/reconcile/` | `/reconcile`: compare Jira, GitHub and the runbooks across every project; report only |
