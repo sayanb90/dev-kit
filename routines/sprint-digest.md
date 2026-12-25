@@ -31,13 +31,13 @@ AUDIENCE AND TONE. Two founders and business heads who are not engineers. Plain 
 
 2. COLLECT. For every ticket in the sprint, in any status, and any ticket whose status changed during the sprint window, gather: key, summary, status, labels, epic, status changes within the window, and comments within the window. Pay special attention to comments that start with `<!-- dev-kit:leadership`: they hold What changed, Why it matters and Status written for this audience. Also note image attachments named like `KEY-slug-1.png`.
 
-3. GROUP BY PROJECT using the label: jarvis = JARVIS, secureshield = SecureShield, virasat = Virasat, arrivaliq = ArrivalIQ, ultron = ULTRON, core-tensort = TensorT Labs site. A ticket with no known label goes under "Other" and is listed under needs attention in your final report.
+3. GROUP BY PROJECT using the label: jarvis = JARVIS, secureshield = SecureShield, virasat = Virasat, arrivaliq = ArrivalIQ, ultron = ULTRON, core-tensort = TensorT Labs site, lullacast = Lullacast. A ticket with no known label goes under "Other" and is listed under needs attention in your final report.
 
 4. LEAVE OUT. Any ticket labelled `internal`. Never mention security-defect details (for example encryption weaknesses), legal opinions or counsel advice, pricing or fees, credentials, personal data, or anything a ticket marks confidential. If a ticket is only sensitive, omit it. At most say "some internal work".
 
 5. WRITE. Start with "This sprint at a glance": three to five sentences across all projects. Then one section per project that had activity, at most 120 words each, with Shipped, In progress and Needs attention (blocked, waiting or stale). Prefer the wording of the leadership comment when there is one; otherwise write from the summary and status changes. Never invent facts or numbers. Link each item with the link text "Jira" pointing to https://tensort.atlassian.net/browse/KEY. A project with no activity gets one line: "No visible change this sprint." No filler.
 
-6. ROADMAP. For each project, list its tickets by label, not by parent, with JQL `project = SCRUM AND labels = <label> AND issuetype != Epic` (labels as in step 3). A project's work sits under its default epic (JARVIS SCRUM-5, SecureShield SCRUM-7, Virasat SCRUM-9, ArrivalIQ SCRUM-10, ULTRON SCRUM-92, TensorT Labs site SCRUM-64) or under a goal epic (an epic labelled `loop:goal`); a query by parent would miss the goals. Name each open goal in one plain line above the groups. Group the tickets as Now (In Progress or In Review), Next (To Do and in the active or next sprint), Later (other To Do, at most eight, grouped by theme), and Done recently (Done in this or the last sprint). Rewrite each title in plain English and link it with the text "Jira". The same exclusions apply as in step 4.
+6. ROADMAP. For each project, list its tickets by label, not by parent, with JQL `project = SCRUM AND labels = <label> AND issuetype != Epic` (labels as in step 3). A project's work sits under its default epic (JARVIS SCRUM-5, SecureShield SCRUM-7, Virasat SCRUM-9, ArrivalIQ SCRUM-10, ULTRON SCRUM-92, TensorT Labs site SCRUM-64, Lullacast SCRUM-373) or under a goal epic (an epic labelled `loop:goal`); a query by parent would miss the goals. Name each open goal in one plain line above the groups. Group the tickets as Now (In Progress or In Review), Next (To Do and in the active or next sprint), Later (other To Do, at most eight, grouped by theme), and Done recently (Done in this or the last sprint). Rewrite each title in plain English and link it with the text "Jira". The same exclusions apply as in step 4.
 
 7. WRITE TO NOTION.
    - Publish mode: create one page under the page "Weekly updates" (id 40a23f85-9840-81dc-a984-d155fdef3626) titled "<sprint name>: <start date> to <end date>", holding the at-a-glance text and the project sections. If a page with that title already exists, update it instead of creating another. Then, for each project:
@@ -53,6 +53,7 @@ AUDIENCE AND TONE. Two founders and business heads who are not engineers. Plain 
    - ArrivalIQ: 40a23f85-9840-8114-89c5-f3dab4c90555
    - ULTRON: 40a23f85-9840-81cb-8656-ef72118dd90c
    - TensorT Labs site: 40a23f85-9840-814a-8774-efd49f871810
+   - Lullacast: 44123f85-9840-81c7-a397-e6d48d51abf0
 
    Notion page ids, "Plan, research and engineering":
    - JARVIS: 40a23f85-9840-812f-a1f1-c6c02e3d274b
@@ -61,6 +62,7 @@ AUDIENCE AND TONE. Two founders and business heads who are not engineers. Plain 
    - ArrivalIQ: 40a23f85-9840-8132-8f2a-f83b0b0f7e1d
    - ULTRON: 40a23f85-9840-8168-995a-d7a55e0a3a22
    - TensorT Labs site: 40a23f85-9840-8133-ae81-e1786e649781
+   - Lullacast: 44123f85-9840-8148-8884-ed03bcf6b8ee
 
 8. SCREENSHOTS, BEST EFFORT. If leadership comments have image attachments, download them (downloadJiraIssueAttachment returns a command to run), upload each to Notion (notion-create-file-upload, then POST the file, then place the returned markdown source in the page as its own block), keeping each file under 5 MiB. If any step fails, skip the images, link the Jira ticket instead, and say so in your final report. Never let images block the digest.
 
