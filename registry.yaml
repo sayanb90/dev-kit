@@ -43,6 +43,12 @@ projects:
     label: ultron
     base: main
     runbook: notion:40a23f85-9840-81ff-8549-cc7c5a53edf4
+  - repo: sayanb90/lullacast
+    epic: SCRUM-373
+    label: lullacast
+    base: main
+    runbook: notion:44123f85-9840-818d-a65f-ead6ab0c1e8a
+    done_means: merged; anything touching sound, camera or the phone-to-phone link is also tried on real phones
 
 # Documentation lives in Notion; `runbook: notion:<page id>` above is each project's Runbook page.
 # Notion pages (workspace "Sayan Bhattacharjee's Notion"). "status" is the project's
@@ -59,3 +65,4 @@ notion:
     sayanb90/ArrivalIQ:    {status: 40a23f85-9840-8114-89c5-f3dab4c90555, engineering: 40a23f85-9840-8132-8f2a-f83b0b0f7e1d}
     sayanb90/ULTRON:       {status: 40a23f85-9840-81cb-8656-ef72118dd90c, engineering: 40a23f85-9840-8168-995a-d7a55e0a3a22}
     sayanb90/tensortlabs:  {status: 40a23f85-9840-814a-8774-efd49f871810, engineering: 40a23f85-9840-8133-ae81-e1786e649781}
+    sayanb90/lullacast:    {status: 44123f85-9840-81c7-a397-e6d48d51abf0, engineering: 44123f85-9840-8148-8884-ed03bcf6b8ee}
